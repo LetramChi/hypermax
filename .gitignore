@@ -1,0 +1,28 @@
+# Never publish game data or anything built from it
+*.iso
+*.chd
+*.zip
+*.zip.*
+*.bin
+*.raw
+*.adx
+*.wav
+*.exe
+*.dll
+*.hrep
+/graft/
+/endings/
+/game/
+/build/
+/media/
+/hsfa/
+/hsfa_out/
+/toolchain/
+/logs/
+/venv/
+/old/
+__pycache__/
+*.pyc
+
+# The Windows library the game needs
+!third_party/windows/bin/SDL3.dll

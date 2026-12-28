@@ -1,0 +1,2 @@
+# Same bytes on every system: some of these files are read as binary or checked by hash
+third_party/** -text
