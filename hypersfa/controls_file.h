@@ -78,11 +78,11 @@ public:
         std::ostringstream f;
         f << "; Hyper SFA MAX controls\n"
              ";\n"
-             "; It can be changed here or in the game (ESC > CONTROLS): it is the same file. If the game is open, save this and\n"
+             "; It can be changed here or in the game (F1 > CONTROLS): it is the same file. If the game is open, save this and\n"
              "; go back to its window: it reads it again. Delete the file to go back to the original controls.\n"
              ";\n"
              "; KEYBOARD   the letter or the name of the key: Z, 5, Up, Down, Left, Right, Return, Space, Tab, Backspace, Left Shift,\n"
-             ";            Right Shift, Left Ctrl, Right Ctrl, Left Alt, F1, Insert, Delete, Keypad 4, Keypad Enter...\n"
+             ";            Right Shift, Left Ctrl, Right Ctrl, Left Alt, Insert, Delete, Keypad 4, Keypad Enter...\n"
              ";            Escape, Home and F11 cannot be used.\n"
              "; GAMEPAD    UP DOWN LEFT RIGHT                  d-pad and left stick, both at once\n"
              ";            A B X Y  LB RB LT RT  L3 R3         as on an Xbox controller, by position:\n"

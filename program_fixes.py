@@ -22,7 +22,7 @@ text of the MAX characters, 11) the speed of the "?" slots, 12) the damage of bl
 menu needs, 14) the tables per version, which broke the graphics of the Alpha 1 and 2 versions, 15) the endings of those
 versions, and 16) longer closing pictures: see below.
 
-Standalone use:  python program_fixes.py <data/hyper-max folder> [endings\\raw folder]   (safe to repeat: the second time nothing changes)
+Standalone use:  python program_fixes.py <data folder> [endings\\raw folder]   (safe to repeat: the second time nothing changes)
 """
 import hashlib
 import json

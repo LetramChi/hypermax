@@ -37,10 +37,26 @@ struct Editable {
 };
 
 struct Config {
-    bool fullscreen = false, wide = false, linear = false, vsync = true, arcade = true, arcadeWide = false, rewind = true;
+    static constexpr const char* filterWords[]{"pixel", "sharp", "smooth", "scanlines", "crt"};   // ScreenFilter::Kind
+    unsigned filter = 1;
+    static constexpr const char* sideWords[]{"none", "built in", "png"};   // SidePanels::Kind
+    static constexpr const char* inputWords[]{"off", "at the sides", "always"};   // SidePanels::Inputs
+    unsigned sides = 1, inputs = 1;
+    static constexpr const char* fightWords[]{"off", "last 50", "all"};   // FightList::Keep
+    unsigned fights = 1;
+    bool sidePlayers = true, sideFighters = true;
+    bool fullscreen = false, wide = false, vsync = true, arcade = true, arcadeWide = false, rewind = true;
+    unsigned meter = 0;    // FRAME METER
+    bool hitboxes = false;
+    static constexpr const char* meterNames[]{"OFF", "BELOW", "ABOVE"};
     int windowWidth = 1280, windowHeight = 720, volume = 100;
     std::array<int, 4> themes{17, 16, 26, 18};
     GameOptions rules;     // GAME OPTION
+    TrainingOptions practice;                  // Training's menu, with what CHEATS and DUMMY RESPONSE add (cheats.h);
+    MoreOptions more;                          // the cheats are not in the file: they go off when the program is closed
+    bool attackData = false;
+    unsigned keyInput = 0;
+    static constexpr const char* keyNames[]{"OFF", "HELD", "HISTORY"};
 
     // Returns the first thing it could not understand (it stays as it was), or nothing. The names and values of the files
     // from before Dec 28 (aspect=wide with arcade_aspect, 1 and 0) are still good.
@@ -94,7 +110,6 @@ struct Config {
             });
         };
         static constexpr const char* who[]{"human", "com"};
-        static constexpr const char* filters[]{"nearest", "linear"};
         flag("video.fullscreen", fullscreen);
         flag("video.vsync", vsync);
         take("game.arcade_aspect", [&](const std::string& s) { arcadeWide = s == "wide"; return s == "wide" || s == "original"; });
@@ -105,12 +120,56 @@ struct Config {
             else return false;
             return true;
         });
-        word("video.filter", linear, filters);
+        if (const auto at = v.find("video.filter"); at != v.end()) {   // the names of 0.1.0
+            if (at->second == "nearest") at->second = "pixel";
+            if (at->second == "linear") at->second = "smooth";
+        }
+        word("video.filter", filter, filterWords);
+        word("video.side_panels", sides, sideWords);
+        flag("video.side_players", sidePlayers);
+        flag("video.side_fighters", sideFighters);
+        word("video.input_history", inputs, inputWords);
         number("video.window_width", windowWidth, 640, 7680);
         number("video.window_height", windowHeight, 360, 4320);
         number("audio.volume", volume, 0, 100);
         flag("game.arcade_mode", arcade);
         flag("game.rewind", rewind);
+        word("game.save_fights", fights, fightWords);
+        flag("training.hitboxes", hitboxes);
+        word("training.frame_meter", meter, meterNames);
+        flag("training.super_infinite", practice.super);
+        flag("training.guard_infinite", practice.guardGauge);
+        flag("training.custom_infinite", practice.custom);
+        word("training.stun", practice.stun, TrainingOptions::stunNames);
+        flag("training.attack_data", attackData);
+        word("training.key_input", keyInput, keyNames);
+        take("training.dummy", [&](const std::string& s) {
+            for (unsigned i = 0; i < TrainingOptions::Record; ++i) if (s == lower(TrainingOptions::dummyNames[i])) { practice.dummy = i; return true; }
+            return false;
+        });
+        word("training.guard", practice.guard, TrainingOptions::guardNames);
+        word("training.guard_height", more.height, MoreOptions::heightNames);
+        flag("training.defensive_roll", practice.roll);
+        flag("training.throw_escape", practice.escape);
+        flag("training.break_fall", practice.fall);
+        word("training.reversal", more.reversal, MoreOptions::reversalNames);
+        flag("training.reversal_on_wake_up", more.onWakeUp);
+        flag("training.reversal_after_guard", more.onGuard);
+        flag("training.reversal_after_hit", more.onHit);
+        flag("training.counter_hit", more.counter);
+        take("training.restart_at", [&](const std::string& s) {
+            for (unsigned i = 0; i < MoreOptions::Saved; ++i) if (s == lower(MoreOptions::placeNames[i])) { more.place = i; return true; }
+            return false;
+        });
+        for (const auto& e : extraOptions) {
+            std::string key = "training.rule_";
+            for (const char* c = e.label; *c; ++c) key += *c == ' ' || *c == '-' ? '_' : char(std::tolower(static_cast<unsigned char>(*c)));
+            take(key, [&](const std::string& s) {
+                if (s != lower(e.on) && s != lower(e.off)) return false;
+                practice.extra = (practice.extra & ~(1u << e.bit)) | unsigned(s == lower(e.on)) << e.bit;
+                return true;
+            });
+        }
         option("game.difficulty", rules.difficulty, 1, 8);
         option("game.damage_level", rules.damage, 1, 4);
         if (v.count("game.timer_speed") && v["game.timer_speed"] == "infinity") { rules.timer = 4; v.erase("game.timer_speed"); }
@@ -139,7 +198,7 @@ struct Config {
         std::ostringstream f;
         f << "; Hyper SFA MAX settings\n"
              ";\n"
-             "; Everything here is also in the game (ESC), which writes this same file. If the game is open, save this and go back\n"
+             "; Everything here is also in the game (F1), which writes this same file. If the game is open, save this and go back\n"
              "; to its window: it reads it again. Delete the file to go back to the original settings. Keys and buttons are in\n"
              "; controls.ini.\n"
              "\n[video]\n"
@@ -149,8 +208,15 @@ struct Config {
              "; 16:9   wide, in every mode\n"
              "; mixed  16:9, with Arcade in 4:3          (F2 goes through the three)\n"
              "aspect = " << (!wide ? "4:3" : arcadeWide ? "16:9" : "mixed") << "\n"
-             "; nearest = sharp pixels, linear = smooth\n"
-             "filter = " << (linear ? "linear" : "nearest") << "\n"
+             "; pixel, sharp, smooth, scanlines or crt\n"
+             "filter = " << filterWords[filter] << "\n"
+             "; What is at the sides of the 4:3 picture: none, built in, or png: overlays\\hypermax.png, or the first one in that folder\n"
+             "side_panels = " << sideWords[sides] << "\n"
+             "; On them: 1P / 2P and the fights won; the characters and their last combo\n"
+             "side_players = " << on(sidePlayers) << "\n"
+             "side_fighters = " << on(sideFighters) << "\n"
+             "; What each one presses, and for how many frames (F6): off, at the sides, or always (over the game if there is no room)\n"
+             "input_history = " << inputWords[inputs] << "\n"
              "; on = in step with the screen, without tearing\n"
              "vsync = " << on(vsync) << "\n"
              "; size of the window when it is not full screen\n"
@@ -177,8 +243,47 @@ struct Config {
              "arcade_mode = " << on(arcade) << "\n"
              "; on = the game can go back in time, up to a minute (its key and button are in controls.ini)\n"
              "rewind = " << on(rewind) << "\n"
+             "; The fights that are kept in replays\\recent when they end, to watch them from the menu: off, last 50 or all\n"
+             "save_fights = " << fightWords[fights] << "\n"
+             "\n[training]\n"
+             "; What each fighter does and what each move takes, frame by frame, in any fight (F3): off, below or above\n"
+             "frame_meter = " << lower(meterNames[meter]) << "\n"
+             "; on = the boxes that hit (red), that can be hit (blue) and that push (green) are seen (Shift + F3)\n"
+             "hitboxes = " << on(hitboxes) << "\n"
+             "; The rest is Training's own menu (START). Gauges that never run out\n"
+             "super_infinite = " << on(practice.super) << "\n"
+             "guard_infinite = " << on(practice.guardGauge) << "\n"
+             "custom_infinite = " << on(practice.custom) << "\n"
+             "; " << names(TrainingOptions::stunNames) << "\n"
+             "stun = " << lower(TrainingOptions::stunNames[practice.stun]) << "\n"
+             "attack_data = " << on(attackData) << "\n"
+             "; " << names(keyNames) << "\n"
+             "key_input = " << lower(keyNames[keyInput]) << "\n"
+             "; human, stand, crouch, jump, com\n"
+             "dummy = " << lower(TrainingOptions::dummyNames[practice.dummy >= TrainingOptions::Record ? 0 : practice.dummy]) << "\n"
+             "; " << names(TrainingOptions::guardNames) << "\n"
+             "guard = " << lower(TrainingOptions::guardNames[practice.guard]) << "\n"
+             "; any = guards everything; high and low let the other through; random = one or the other\n"
+             "guard_height = " << lower(MoreOptions::heightNames[more.height]) << "\n"
+             "defensive_roll = " << on(practice.roll) << "\n"
+             "throw_escape = " << on(practice.escape) << "\n"
+             "break_fall = " << on(practice.fall) << "\n"
+             "; What the dummy does as soon as it can move: " << names(MoreOptions::reversalNames) << "\n"
+             "reversal = " << lower(MoreOptions::reversalNames[more.reversal]) << "\n"
+             "reversal_on_wake_up = " << on(more.onWakeUp) << "\n"
+             "reversal_after_guard = " << on(more.onGuard) << "\n"
+             "reversal_after_hit = " << on(more.onHit) << "\n"
+             "counter_hit = " << on(more.counter) << "\n"
+             "; start, left corner, right corner\n"
+             "restart_at = " << lower(MoreOptions::placeNames[more.place == MoreOptions::Saved ? 0 : more.place]) << "\n";
+        for (const auto& e : extraOptions) {
+            f << "rule_";
+            for (const char* c = e.label; *c; ++c) f << (*c == ' ' || *c == '-' ? '_' : char(std::tolower(static_cast<unsigned char>(*c))));
+            f << " = " << lower(practice.extra >> e.bit & 1 ? e.on : e.off) << "\n";
+        }
+        f <<
              "\n[music]\n"
-             "; Fight theme of the four MAX characters, who have none of their own: the number of a file in data\\hyper-max\\audio\n"
+             "; Fight theme of the four MAX characters, who have none of their own: the number of a file in data\\audio\n"
              "; (17 = Y_0017.adx), or 0 for silence. It applies when the game is started or reset\n"
              "eagle_track = " << themes[0] << "\n"
              "maki_track = " << themes[1] << "\n"

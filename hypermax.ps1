@@ -9,6 +9,8 @@
 #   ... -To 2           stops after step 2
 #   ... -Console        exe with a console (diagnostics)
 #   ... -Dev            HyperSFAMax-dev.exe instead of HyperSFAMax.exe; on by itself in a folder called ...-dev
+#   ... -Player         HyperSFAMax-player.exe: without the translated code, the one that could be shared (being tested)
+#   ... -Player -Pack   and the player's package, which asks for the three games: a single exe, in release
 #   ... -RebuildGraft   runs HSFA again in step 2, even if there is a saved graft
 #   ... -Root folder    works in another folder
 #
@@ -36,6 +38,8 @@ param(
     [int]$To = 6,
     [switch]$Console,
     [switch]$Dev,
+    [switch]$Player,
+    [switch]$Pack,
     [switch]$RebuildGraft,
     # step 2: MAX characters with Arcade mode (26 Eagle, 27 Maki, 2d Yun, 2e Ingrid)
     [string]$ArcadeMax = "26,27,2d,2e"
@@ -123,6 +127,12 @@ if (Step 2 "Graft of the 4 MAX characters") {
         try {
             & $HsfaPython "$Tools\patch_hsfa.py" $Hsfa; Check "patch_hsfa.py"
             Write-Host "  Arcade for: $ArcadeMax"
+            if (-not $env:HSFA_REJEU_ISO -and -not (Get-Command g++ -ErrorAction SilentlyContinue)) {
+                # HSFA compiles a small program of its own with g++; without one, LLVM-MinGW does it
+                $tool = "$Build\hsfa_rejeu_iso.exe"; $source = "$Hsfa\tools\son-hyper"
+                & "$Toolchain\bin\x86_64-w64-mingw32-clang++.exe" -O2 -std=c++11 -static -s -I "$source\tests" -o $tool "$source\rejeu_iso\rejeu_iso.cpp"; Check "hsfa_rejeu_iso"
+                $env:HSFA_REJEU_ISO = $tool
+            }
             # X2_BUDGET: with the 4 MAX characters the X2 tables go over the 112 KB HSFA set for itself (its own choice, not
             # a limit of the game): 120 KB. HSFA still checks the real limits.
             # The first five put the four fighters in: HSFA's own recipe only has Eagle.
@@ -161,9 +171,21 @@ if ($To -ge 4 -and -not (Test-Path "$Graft\graft.json")) {
     Save-Graft
 }
 
+# Up to v0.1.0 the data was in data\hyper-max. It is moved, not made again
+function Move-Into($from, $to) {
+    New-Item -ItemType Directory $to -Force | Out-Null
+    foreach ($item in @(Get-ChildItem -LiteralPath $from -Force)) {
+        $target = Join-Path $to $item.Name
+        if (-not (Test-Path -LiteralPath $target)) { Move-Item -LiteralPath $item.FullName $target }
+        elseif ($item.PSIsContainer) { Move-Into $item.FullName $target }
+    }
+    if (-not (Get-ChildItem -LiteralPath $from -Force)) { Remove-Item -LiteralPath $from -Force }
+}
+if ($To -ge 3 -and (Test-Path "$Game\data\hyper-max")) { Write-Host "`nMoving data\hyper-max to data"; Move-Into "$Game\data\hyper-max" "$Game\data" }
+
 if (Step 3 "Hyper's audio (PS2 ISO, about 1.7 GB)") {
-    if (Test-Path "$Game\data\hyper-max\audio\commands.bin") { Write-Host "  already there" }
-    else { & $Python "$Tools\prepare_hypermax_audio.py" --repo $Repo --iso "$Media\anthology-usa.iso" --out "$Game\data\hyper-max\audio"; Check "prepare_hypermax_audio.py" }
+    if (Test-Path "$Game\data\audio\commands.bin") { Write-Host "  already there" }
+    else { & $Python "$Tools\prepare_hypermax_audio.py" --repo $Repo --iso "$Media\anthology-usa.iso" --out "$Game\data\audio"; Check "prepare_hypermax_audio.py" }
 }
 
 if (Step 4 "Phase 1: Hyper MAX data") {
@@ -171,11 +193,11 @@ if (Step 4 "Phase 1: Hyper MAX data") {
     if (-not (Test-Path "$Endings\end27_u.pac") -and (Test-Path "$Media\alpha3-max-usa.iso")) {
         & $Python "$Tools\extract_endings.py" --iso "$Media\alpha3-max-usa.iso" --out "$Root\endings"; Check "extract_endings.py"
     }
-    & $Python "$Tools\prepare_hypermax_data.py" --graft $Graft --out "$Game\data\hyper-max" --endings $Endings; Check "prepare_hypermax_data.py"
+    & $Python "$Tools\prepare_hypermax_data.py" --graft $Graft --out "$Game\data" --endings $Endings; Check "prepare_hypermax_data.py"
 }
 
 if (Step 5 "Phase 2: native code") {
-    & $Python "$Tools\hypersfa\generate_hypermax_native.py" --repo $Repo --graft $Graft --data "$Game\data\hyper-max" --out "$Build\gen"
+    & $Python "$Tools\hypersfa\generate_hypermax_native.py" --repo $Repo --graft $Graft --data "$Game\data" --out "$Build\gen"
     Check "generate_hypermax_native.py"
 }
 
@@ -183,9 +205,17 @@ if (Step 6 "Phase 3: the exe") {
     $extra = @()
     if ($Console) { $extra += "--console" }
     if ($Dev) { $extra += "--dev" }
+    if ($Player) { $extra += "--player"; $ExeName = "HyperSFAMax-player.exe" }
     & $Python "$Tools\hypersfa\build_hypersfa.py" --repo $Repo --vendor "$Tools\third_party\windows" --gen "$Build\gen" --toolchain $Toolchain --out $Game --work "$Build\exe" @extra
     Check "build_hypersfa.py"
-    if (-not (Test-Path "$Game\data\hyper-max\audio\commands.bin")) { Warn "Hyper MAX has no audio (step 3)" }
+    if (-not (Test-Path "$Game\data\audio\commands.bin")) { Warn "Hyper MAX has no audio (step 3)" }
     Reset-Permissions $Game
     Write-Host "`nDone: $Game\$ExeName" -ForegroundColor Green
+    if ($Pack) {
+        if (-not $Player) { throw "-Pack goes with -Player: the normal exe cannot be shared" }
+        Write-Host "`n=== The player's package" -ForegroundColor Cyan
+        & $Python "$Tools\setup\pack_player.py" --game $Game --toolchain $Toolchain --downloads "$Build\downloads" --out "$Root\release"
+        Check "pack_player.py"
+        Reset-Permissions "$Root\release"
+    }
 }

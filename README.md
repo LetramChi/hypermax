@@ -39,6 +39,20 @@ Hold `F4` and the fight goes back, up to a minute; let go and play on from there
 
 ![Rewind](docs/images/rewind.jpg)
 
+### Watch your fights, and take the controls
+
+Your last 50 fights are in the menu, in REPLAYS: pause, faster, and 5 seconds back or forward. **At any moment you can take 1P or 2P** and play on from there, as many times as you want; the other side does what it did, and the computer answers to what you do.
+
+| | |
+|---|---|
+| ![The list of fights](docs/images/replays.jpg) | ![Watching one](docs/images/watch.jpg) |
+
+### Side panels
+
+In 4:3, the space at the sides shows the fights won, character and style, the last combo and the input history. They can also carry your own PNG, or be left black.
+
+![Side panels](docs/images/panels.jpg)
+
 ### Change the stage without stopping the fight
 
 40 stages to choose from. **CHANGE STAGE NOW** changes it at any moment, from the curtain after the VS screen to the victory pose: life, gauges, time and positions stay as they are.
@@ -47,11 +61,13 @@ Hold `F4` and the fight goes back, up to a minute; let go and play on from there
 
 ### And also
 
-- **Training** with the PS2 version's menu: dummy actions, guard, recovery, recording and playback, infinite gauges, attack data and input display.
+- **Training** with the PS2 version's menu: dummy actions, guard, recovery, reversals, guard by height, counter hits, four recordings that are kept, restart in a corner or in a saved position, infinite gauges, attack data and input display.
+- **Cheats**, off unless you turn them on: life, gauges, the clock, the next rival of the Arcade and the stage. While one is on, the picture says so.
+- **Five filters** for the picture: PIXEL, SHARP, SMOOTH, SCANLINES and CRT.
+- **Frame meter and hitboxes** in any fight and in replays: startup, active, recovery and advantage of every move, measured from the game itself.
 - **Game options** as on PS2: difficulty, damage, timer, speed, rounds and CPU against CPU.
 - **Controllers and keyboard** through SDL (XInput, PlayStation and others), for two players. A second player can join at any moment.
 - **Settings that can be read**: `config.ini` and `controls.ini` are plain text with every option explained, and change from the game or by hand.
-- **Replays**: every session is recorded, and can be watched, frozen and stepped frame by frame.
 - **Corrections** to the original combination: damage, colors, voices, endings and more. The list is in the [technical notes](docs/TECHNICAL.md#what-program_fixespy-corrects).
 
 ## How to build it
@@ -112,7 +128,7 @@ Your settings and controls are kept.
 
 ## How to play
 
-`ESC`, or `SELECT` + `START` on the controller, opens the menu; the same button closes it from any page.
+`F1` or `ESC`, or `SELECT` + `START` on the controller, opens the menu; the same button closes it from any page. It works with the keyboard, the controller or the mouse, and the line at the bottom says what the chosen option does.
 
 ![Cheats menu](docs/images/cheats.jpg)
 
@@ -127,10 +143,14 @@ They are changed in `ESC` > `CONTROLS`, or in `game\controls.ini`.
 
 | Key | What it does |
 |---|---|
-| ESC | menu |
+| F1, ESC | menu |
 | F2 | 4:3 / 16:9 / 16:9 with Arcade in 4:3 |
+| F3 | frame meter: below, above or off |
+| Shift + F3 | hitboxes |
 | F4 (held) | rewind |
-| F5 | saves the replay in `replays\` |
+| F5 | saves the fight in REPLAYS, for good |
+| Shift + F5 | saves the replay of the whole session in `replays\` |
+| F6 | input history: off, at the sides or always |
 | F9, F8 | freezes the game; while frozen, next frame |
 | F11 | full screen |
 | F12 | saves the picture in `screenshots\` |
@@ -138,6 +158,73 @@ They are changed in `ESC` > `CONTROLS`, or in `game\controls.ini`.
 
 - In Training, `START` opens the training menu. `START` with an attack held is still the taunt.
 - `config.ini` and `controls.ini`, next to the exe, can be edited with the game open: it reads them again on going back to its window. Deleting one brings back the original settings.
+
+## Training
+
+`START` > `DUMMY RESPONSE`:
+
+- **GUARD HEIGHT:** ANY guards everything. HIGH and LOW let the other height through, and RANDOM is one or the other.
+- **REVERSAL:** a throw, a jump, a low kick, a special, a super or your own recording, in the first frame in which the dummy can move: on wake up, after guard or after a hit. The special or super that comes out is the character's own for that motion.
+- **COUNTER HIT:** the dummy counts as attacking. In this game a counter hit only changes something with some moves and styles, the same as in a fight.
+- **RECORD TO** and **PLAYBACK OF:** four slots of up to a minute, or RANDOM. They are kept in `recordings.bin`.
+
+In `TRAINING MENU`, **RESTART AT** chooses where RESTART puts both: the start, a corner, or where they were with **SAVE POSITION**.
+
+## Replays
+
+`F1` > `REPLAYS`. On a fight, left and right choose WATCH, SAVE or DELETE. The ones you save, there or with `F5`, are never deleted on their own; those of Training are only kept with `F5`. While watching, with the buttons of player 1:
+
+| Button | What it does |
+|---|---|
+| START | pause, or from the beginning when it has ended |
+| Left, right | 5 seconds back or forward |
+| Heavy punch (held) | faster |
+| Light punch, medium punch | takes 1P, 2P |
+| Light kick | back to the list; the game you were playing is as you left it |
+
+After taking the controls, `START` tries again from the same point, and `START` held goes back to the replay. A side played by the computer cannot be taken.
+
+## Filters
+
+`F1` > `VIDEO & SOUND` > `FILTER`, or `filter` in `config.ini`:
+
+- **PIXEL:** the game's pixels, with nothing added.
+- **SHARP** (the default)**:** clear pixels, all of the same size in any window.
+- **SMOOTH:** softened.
+- **SCANLINES** and **CRT:** an old monitor and an arcade's tube. They need a window at least three times as high as the original picture (672 lines), and are better in bigger ones.
+
+## Side panels
+
+`F1` > `VIDEO & SOUND` > `THE SIDES, IN 4:3`. They use the space a 16:9 screen has at both sides of the 4:3 game.
+
+- **SIDE PANELS:** NONE leaves them black. BUILT IN is drawn by the port. PNG shows your own picture: put it in `game\overlays\hypermax.png` (or any `.png` in that folder), 16:9, with the game in the middle.
+- **1P / 2P AND WINS:** the fights each side has won, until the title screen.
+- **CHARACTER AND COMBO:** who fights and in what style, and the last combo: hits, damage and how much of the life it was.
+- **INPUT HISTORY** (`F6`)**:** what each one presses and for how many frames: the direction as a number and an arrow, punches above and kicks below. ALWAYS shows it over the game when there is no room at the sides, as in 16:9.
+
+## Frame meter and hitboxes
+
+`F1` > `TRAINING`, or `F3` and `Shift` + `F3`. They work in any mode.
+
+![Frame meter and hitboxes](docs/images/training.jpg)
+
+The meter has a row for each fighter and a cell for each frame, and counts as Street Fighter 6's does:
+
+| Cell | |
+|---|---|
+| green | startup |
+| red | it hits |
+| blue | recovery |
+| yellow, orange | it was hit; it guards a hit |
+| grey | it jumps |
+| red line below | its projectile can hit |
+| white line above | nothing can hit it |
+| darker | the hit stops only that one |
+
+- `STARTUP` includes the first frame that hits. `ACTIVE 3(13)3` is twice 3, with 13 between them. `HIT +2` is who attacked being free 2 frames before the other; `GUARD -3`, 3 after.
+- The frames in which a hit stops both, and a super's flash, are not counted.
+- With `TURBO` the game takes more than one step in some frames: the meter counts steps, so a move measures the same at any speed.
+- Boxes: red hits, blue can be hit, green is the body that pushes. The white cross is where each one stands.
 
 ## Stages
 
@@ -162,7 +249,7 @@ They are changed in `ESC` > `CONTROLS`, or in `game\controls.ini`.
 
 - **It does not build:** read the last lines; they say what is missing. The logs stay in `logs`.
 - **"MISSING data/..." on opening the game:** build again with `-From 3`.
-- **A glitch in the game:** close it and report it with `game\replays\last.hrep`, which holds the whole session, and at what moment it happened. The version is at the bottom right of the menu. A replay holds only the buttons pressed, no game data.
+- **A glitch in the game:** close it and report it with `game\log.txt` and `game\replays\last.hrep`, which holds the whole session, and at what moment it happened. If the program froze or closed on its own, open it once more and send `replays\unfinished.hrep` instead of `last.hrep`. The version is at the top of the menu. Those files hold only the buttons pressed, no game data. The ones of a single fight, in REPLAYS, also hold the game's memory when it began: please do not attach them.
 
 ## More
 

@@ -19,6 +19,7 @@
 /hsfa_out/
 /toolchain/
 /logs/
+/release/
 /venv/
 /old/
 __pycache__/

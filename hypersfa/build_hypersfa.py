@@ -13,7 +13,7 @@ Usage (hypermax.ps1 step 6 does this):
   python build_hypersfa.py --repo third_party\\alpha-anthology ^
       --gen build\\gen --toolchain toolchain\\llvm-mingw --out game
 
-Result: --out\\HyperSFAMax.exe and SDL3.dll. The data goes in --out\\data\\hyper-max (phase 1).
+Result: --out\\HyperSFAMax.exe and SDL3.dll. The data goes in --out\\data (phase 1).
 """
 import argparse
 import concurrent.futures
@@ -50,17 +50,56 @@ def write_if_changed(path, text):
         path.write_text(text, encoding="utf-8")
 
 
+# The routine the game's main loop calls when a step begins, whatever the mode. With TURBO there are frames with two steps:
+# the frame meter has to see them all.
+STEP_BLOCK = "    BLOCK(L_016764, 0x16764u)\n"
+
+
+def patch_recomp(text):
+    """Without translated code no block has a routine: where one begins comes from the table of blocks."""
+    old = "        NativeFn At(uint32_t pc) const {\n"
+    head = "        }\n" + old
+    if text.count(head) != 1:
+        fail("the repo's recomp.cpp changed; cannot prepare the exe without translated code")
+    return text.replace(head, "            if (!code.entryCount)\n"
+                              "                for (size_t n = 0; n < code.rangeCount; n++) covered[code.ranges[n].start / 2] = 0;\n" + head)
+
+
+def no_translated_code(gen, target):
+    """The exe for players: none of the game's code inside. The 68000 program is read from data and run by the engine's
+    interpreter. It only takes addresses: those at which the port steps in, and where each block of instructions begins and
+    ends, so that time is measured as in the translated one and both do exactly the same (replays are good for the two)."""
+    table = (gen / "aot" / "native_table.cpp").read_text(encoding="utf-8")
+    ranges = re.findall(r"\{(0x[0-9A-F]+), (0x[0-9A-F]+)\},", table.split("kRanges[] = {", 1)[1].split("};", 1)[0])
+    if not ranges:
+        fail("the translated code lacks its table of blocks")
+    hooks = sorted({int(x, 16) for x in (gen / "hooks.txt").read_text(encoding="utf-8").split()})
+    target.mkdir(parents=True, exist_ok=True)
+    write_if_changed(target / "no_translated_code.cpp",
+                     '#include "native.h"\nnamespace cps2recomp {\nstatic const uint32_t kHooks[] = {'
+                     + ", ".join(f"0x{h:X}" for h in hooks) + "};\nstatic const NativeRange kRanges[] = {"
+                     + ",".join("{%s,%s}" % r for r in ranges) + "};\n"
+                     "extern const NativeCode k_hyper_max_NativeCode;\n"
+                     "const NativeCode k_hyper_max_NativeCode = {nullptr, 0, kRanges, sizeof kRanges / sizeof kRanges[0], kHooks, sizeof kHooks / sizeof kHooks[0]};\n}\n")
+    return [target / "no_translated_code.cpp"]
+
+
 def link_generated(source, target):
     """Renames the translated code for the engine (same as tools/name_game_aot.py --name hyper_max)."""
     target.mkdir(parents=True, exist_ok=True)
     files = sorted(p for p in source.iterdir() if p.suffix in (".cpp", ".h"))
     if not any(p.name.startswith("native_") and p.suffix == ".cpp" for p in files):
         fail(f"No native_*.cpp in {source} (run phase 2 first)")
+    steps = 0
     for f in files:
         text = f.read_text(encoding="utf-8")
         text = re.sub(r"\b(z?fn_[0-9A-F]+)\b", r"hyper_max_\1", text)
         text = text.replace("const NativeCode kNativeCode =", "extern const NativeCode k_hyper_max_NativeCode =")
-        write_if_changed(target / f.name, text)
+        stepped = text.count(STEP_BLOCK)
+        steps += stepped
+        write_if_changed(target / f.name, text.replace(STEP_BLOCK, STEP_BLOCK + "    HOOK(0x16764u)\n"))
+    if steps != 1:
+        fail("the translated code lacks the start of the game's step ($016764)")
     for stale in set(target.iterdir()) - {target / f.name for f in files}:
         stale.unlink()
     return sorted(target / f.name for f in files if f.suffix == ".cpp")
@@ -75,7 +114,12 @@ def patch_native_game(text):
     """
     edits = [
         ('#include "native_game.h"\n',
-         '#include "native_game.h"\n#include <cstdio>\nnamespace alpha { extern bool hypersfaArcade; }\n'),
+         '#include "native_game.h"\n#include <cstdio>\nnamespace alpha { extern bool hypersfaArcade; }\n'
+         'static void withoutOption(std::vector<uint8_t>& program) {\n'
+         '    for (const auto [at, from, to] : {std::array<unsigned, 3>{4, 5, 6}, std::array<unsigned, 3>{16 + 6, 5, 4}}) {\n'
+         '        auto& entry = program[(0x0C50B0 + at) ^ 1];\n'
+         '        if (entry != from) throw std::runtime_error("HYPER MAX title navigation table differs");\n'
+         '        entry = uint8_t(to);\n    }\n}\n'),
         # Hyper MAX stages with the arcade's limits (widescreen_patch.travel)
         ("            return arena::execute(c,site,arena::battleTravel(stage,self.assets->alpha2Family(),self.assets->alpha1,classicHyper));",
          "            return arena::execute(c,site,self.assets->hyperMax?arena::hyperMaxTravel(stage,classicHyper):"
@@ -86,6 +130,12 @@ def patch_native_game(text):
          'throw std::runtime_error(std::string("Native service site ")+at+" is missing; regenerate AOT with the retained game hook list");}'),
         ("    if (assets->hyperMax) {\n        constexpr uint32_t navigationBase",
          "    if (assets->hyperMax && !hypersfaArcade) {\n        constexpr uint32_t navigationBase"),
+        # The title without OPTION, which led nowhere: those options are in the port's menu. Two tables, what follows
+        # each entry and what comes before (0 Arcade, 1 Versus, 4 Training, 5 Option, 6 Exit), their bytes swapped.
+        ("        hyper_max_results::install(program);\n        board->SetProgramData(0,program);\n    }\n",
+         "        hyper_max_results::install(program);\n        withoutOption(program);\n        board->SetProgramData(0,program);\n    }\n"
+         "    if (assets->hyperMax && hypersfaArcade) {   // one call only: each one starts again from the original\n"
+         "        auto program = assets->rom.program;\n        withoutOption(program);\n        board->SetProgramData(0,program);\n    }\n"),
         ("            for (const auto& site : hyperMaxModeDefaults) {\n                if (pc == site.first) {",
          "            for (const auto& site : hyperMaxModeDefaults) {\n                if (!hypersfaArcade && pc == site.first) {"),
     ]
@@ -117,6 +167,15 @@ def patch_native_game(text):
         # ($7CB578). The MAX Arcade puts its tables at the end of T4 (up to $7FFFFF):
         # the window reaches $800000 (the CPS-2 hardware starts there).
         ("    {0x710000,0x7CB578},\n", "    {0x710000,0x800000},\n"),
+    ]
+    # The game's steps, one by one (see STEP_BLOCK)
+    edits += [
+        ("void NativeGame::bindServices(){\n", "void (*hypersfaStep)(cps2recomp::Machine&) = nullptr;\nvoid NativeGame::bindServices(){\n"),
+        ("    cpu.ownHooked=serviceMap.data();cpu.ownHookedSize=0x400000;",
+         "    if (assets->hyperMax) serviceMap[0x16764 / 2] = 1;\n    cpu.ownHooked=serviceMap.data();cpu.ownHookedSize=0x400000;"),
+        ("        if (self.assets->hyperMax) {\n            for (const auto& [address,slot] : hyperMaxVersusFighterStores) {",
+         "        if (self.assets->hyperMax) {\n            if (pc == 0x16764) { if (hypersfaStep) hypersfaStep(*self.board); return false; }\n"
+         "            for (const auto& [address,slot] : hyperMaxVersusFighterStores) {"),
     ]
     for old, new in edits:
         if text.count(old) != 1:
@@ -246,6 +305,8 @@ def main():
     p.add_argument("--main", type=Path, default=HERE / "hypersfa_main.cpp")
     p.add_argument("--jobs", type=int, default=min(os.cpu_count() or 2, 8), help="parallel processes (each can use 1-2 GB of RAM)")
     p.add_argument("--console", action="store_true", help="exe with a console (to see errors)")
+    p.add_argument("--player", action="store_true",
+                   help="without the translated code: the exe reads the game's program from the player's data (HyperSFAMax-player.exe)")
     p.add_argument("--dev", action="store_true", help="HyperSFAMax-dev.exe, with DEV in the title of its window")
     a = p.parse_args()
 
@@ -297,8 +358,10 @@ def main():
     write_if_changed(engine / "board_gfx_table.cpp",
                      '#include "romset.h"\nnamespace cps2recomp {\nbool MakeGfxTable(' + body + "\n}\n")
 
-    generated = link_generated(gen / "aot", work / "aot_linked")
-    sources = ([base / n for n in MACHINE if n != "video/video.cpp"] + [engine / "video.cpp"] + [repo / "src" / n for n in ENGINE] +
+    linked = work / ("no_aot" if a.player else "aot_linked")
+    generated = no_translated_code(gen, linked) if a.player else link_generated(gen / "aot", linked)
+    write_if_changed(engine / "recomp.cpp", patch_recomp((base / "runtime/recomp.cpp").read_text(encoding="utf-8")))
+    sources = ([base / n for n in MACHINE if n not in ("video/video.cpp", "runtime/recomp.cpp")] + [engine / "video.cpp", engine / "recomp.cpp"] + [repo / "src" / n for n in ENGINE] +
                [engine / "native_game.cpp", engine / "scene_composition.cpp", engine / "hyper_audio.cpp", engine / "ro3_resources.cpp", engine / "board_gfx_table.cpp", engine / "input.cpp", a.main.resolve()])
 
     flags = ["-std=c++20", "-O1", "-g0", "-ffunction-sections", "-fdata-sections", "-static",
@@ -316,7 +379,7 @@ def main():
         # besides the dates, the source's content: unzipping can leave old dates
         stamp_value = flag_stamp + hashlib.sha256(Path(source).read_bytes()).hexdigest()
         if Path(source) == a.main.resolve():   # these two are included from this folder, not from engine/
-            stamp_value += "".join(hashlib.sha256((HERE / n).read_bytes()).hexdigest() for n in ("training.h", "stages.h", "closing_message.h", "rewind.h", "config_file.h", "controls_file.h", "menu_font.h")) + "".join(extra)
+            stamp_value += "".join(hashlib.sha256((HERE / n).read_bytes()).hexdigest() for n in ("training.h", "cheats.h", "stages.h", "closing_message.h", "rewind.h", "screen_filter.h", "side_panels.h", "fight_replay.h", "title_exit.h", "config_file.h", "controls_file.h", "menu_font.h", "pixel_font.h", "meter.h", "hitboxes.h", "session_log.h", "setup_screen.h", "bundle.h")) + "".join(extra)
         fresh = (obj.exists() and deps and stamp.exists() and stamp.read_text() == stamp_value and
                  all(d.exists() and d.stat().st_mtime <= obj.stat().st_mtime for d in deps))
         if not fresh:
@@ -327,7 +390,6 @@ def main():
             stamp.write_text(stamp_value)
         return obj, not fresh
 
-    linked = work / "aot_linked"
     jobs = [(s, "gen_" + s.stem, [f"-I{linked}"]) for s in generated]
     jobs += [(s, s.stem if s.parent != engine else "engine_" + s.stem, ["-DHYPERSFA_DEV"] if a.dev and s == a.main.resolve() else []) for s in sources]
     # The largest generated files first: this avoids one huge file left alone at the end.
@@ -350,11 +412,12 @@ def main():
     print(f"Objects ready: {built} compiled, {len(objects) - built} reused.")
 
     out.mkdir(parents=True, exist_ok=True)
-    exe = out / ("HyperSFAMax-dev.exe" if a.dev else "HyperSFAMax.exe")
+    exe = out / ("HyperSFAMax-player.exe" if a.player else "HyperSFAMax-dev.exe" if a.dev else "HyperSFAMax.exe")
     response = work / "link.rsp"
     response.write_text("\n".join('"' + o.as_posix() + '"' for o in sorted(objects)), encoding="utf-8")
     link = [str(compiler), "@" + str(response), "-static", "-Wl,--gc-sections", "-Wl,--no-insert-timestamp",
-            str(vendor / "lib/libSDL3.dll.a"), str(vendor / "lib/libsodium.a"),
+            *([str(vendor / "lib/libSDL3.a"), "-lwinmm", "-limm32", "-loleaut32", "-lversion", "-luuid", "-lsetupapi", "-ldinput8", "-lgdi32"]
+              if a.player else [str(vendor / "lib/libSDL3.dll.a")]), str(vendor / "lib/libsodium.a"),
             "-lws2_32", "-liphlpapi", "-lbcrypt", "-ladvapi32", "-lole32", "-o", str(exe)]
     if not a.console:
         link.insert(2, "-mwindows")
@@ -362,12 +425,13 @@ def main():
     result = subprocess.run(link, capture_output=True, text=True)
     if result.returncode:
         fail("linking failed:\n" + result.stderr[-4000:])
-    shutil.copyfile(vendor / "bin/SDL3.dll", out / "SDL3.dll")
-    data = out / "data" / "hyper-max"
-    print(f"\nDone in {time.time() - start:.0f} s: {exe} ({exe.stat().st_size / 1e6:.1f} MB) + SDL3.dll")
+    if not a.player:       # that one has SDL inside
+        shutil.copyfile(vendor / "bin/SDL3.dll", out / "SDL3.dll")
+    data = out / "data"
+    print(f"\nDone in {time.time() - start:.0f} s: {exe} ({exe.stat().st_size / 1e6:.1f} MB)" + ("" if a.player else " + SDL3.dll"))
     print(f"Exe program: {a.main.resolve()}")
     if not (data / "program.bin").is_file():
-        print(f"Warning: {data}\\program.bin is missing. Put the phase 1 output there (data\\hyper-max).")
+        print(f"Warning: {data}\\program.bin is missing. Put the phase 1 output there (data).")
 
 
 if __name__ == "__main__":

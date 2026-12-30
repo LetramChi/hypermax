@@ -43,7 +43,7 @@ The script creates them inside the repository's folder. Git ignores them, so you
 | `toolchain\llvm-mingw` | compiler |
 | `venv` | Python environment for these scripts |
 | `build` | intermediate files: gen and compiler objects |
-| `game` | **the game**: HyperSFAMax.exe, SDL3.dll, config.ini, controls.ini and data\hyper-max (with audio) |
+| `game` | **the game**: HyperSFAMax.exe, SDL3.dll, config.ini, controls.ini and data (with audio) |
 | `logs` | logs |
 | `hsfa`, `hsfa_out` | HSFA and its build. Only step 2 uses them |
 
@@ -58,7 +58,7 @@ The script creates them inside the repository's folder. Git ignores them, so you
 | `extract_endings.py` | takes the MAX characters' endings from the PSP ISO |
 | `max_endings.py` | converts them for the arcade engine |
 | `ending_pictures.py` | the pictures those endings have only on the PSP |
-| `prepare_hypermax_data.py` | phase 1: `data\hyper-max`, from the graft and the fixes |
+| `prepare_hypermax_data.py` | phase 1: `data`, from the graft and the fixes |
 | `program_fixes.py` | the fixes to the game's program |
 | `hypersfa\generate_hypermax_native.py` | phase 2: native code |
 | `hypersfa\edge_sites.py` | phase 2: the 69 places in the program that used the 4:3 edge and use the visible edge in 16:9 |
@@ -67,8 +67,14 @@ The script creates them inside the repository's folder. Git ignores them, so you
 | `hypersfa\hypersfa_main.cpp` | the exe's program: window, menu and settings |
 | `hypersfa\rewind.h` | the rewind |
 | `hypersfa\stages.h` | the stage cheats |
+| `hypersfa\cheats.h` | life, gauges, clock and next rival, and how the new options travel in the replays |
+| `hypersfa\fight_replay.h` | the file of a fight, and the list of REPLAYS |
+| `hypersfa\side_panels.h` | the side panels: what they read of the fight and how they are drawn |
+| `hypersfa\screen_filter.h` | the filters, with the renderer's own operations: no shaders |
 | `hypersfa\config_file.h`, `hypersfa\controls_file.h` | `config.ini` and `controls.ini` |
 | `hypersfa\training.h`, `hypersfa\menu_font.h` | training mode and the lettering of its menu |
+| `hypersfa\pixel_font.h` | the lettering of the exe's menu and notices |
+| `hypersfa\meter.h`, `hypersfa\hitboxes.h` | frame meter and hitboxes: what they read of each fighter is explained at the top of each file |
 | `hypersfa\closing_message.h` | the message at the end of the endings |
 | `hypersfa\pad_thread.h` | controllers on their own thread |
 | `review_replays.py`, `pack_tests.ps1` | testing tools |
@@ -115,14 +121,17 @@ The 4 MAX characters have no theme of their own here: they use those of Birdie (
 
 - **Arcade and T4 window** (`native_game.cpp`): Arcade hooks according to the fingerprint, and T4 up to `$800000`.
 - **MAX music and cries** (`hyper_audio_backend.h`, `hyper_audio.cpp`).
-- **Controllers** (`pad_thread.h`): connecting one no longer freezes the game. If a loop takes more than 1/4 of a second, `pauses.log` (next to the exe) says where the time went.
+- **Controllers** (`pad_thread.h`): connecting one no longer freezes the game. If a turn of the program takes more than 1/4 of a second, `log.txt` says where the time went.
+- **The log** (`session_log.h`): `log.txt`, next to the exe, has what matters of each session. A thread of its own watches that the program answers: if it does not for 4 seconds, or it closes on its own, the log says where it was and the last 40 steps. From 512 KB on, the old part goes to `log_old.txt`.
 - **Quick copy of the state** (`native_game.h`, `native_game.cpp`), for the rewind (`rewind.h`).
+- **Reversals** (`training.h`): the motion is made once, while the dummy is still stunned, and the game's memory of commands is held until the frame in which it is free.
+- **Next rival** (`cheats.h`): it takes the place of the one the game has just chosen, before it is loaded. The Arcade still has ten fights, and those of the story do not change.
 - **MAX slot background** on the select screen (`ro3_resources.cpp`).
 - **16:9** (`widescreen_patch.py`): sides of the stages read from the stage map, Arcade screens composed across the full width, camera from end to end in every stage (only Akuma's cave, Vega's columns and Sagat's statue stop 8, 32 and 40 pixels earlier), and bands, sparks and super backgrounds up to the edge. In the endings, stages are shown whole, illustrations are mirrored beyond the original edge, and faces and figures that ended cut go with the new one. In the dialogues, the dark bands cross the whole screen and the faces go with the edges.
 
 ## Replays and testing
 
-Every session records itself: on closing the game it stays in `replays\last.hrep`.
+Every session records itself: on closing the game it stays in `replays\last.hrep`. While it is played it is kept in `replays\current.hrep`, second by second; if the program did not close well, the next time it leaves it in `replays\unfinished.hrep`.
 
 ```powershell
 cd game
@@ -134,6 +143,8 @@ cd game
 - F4, F9, F8, F12 and F7 work during a replay, and holding **TAB** plays it 8 times faster. When it ends the game freezes; F9 goes on live from there.
 - `--capture A-B` saves the picture and sprite list of each frame in the range (`all` for everything, with `--capture-every N`). With `--headless` there is no window or sound and it closes by itself.
 - A replay can go out of sync if the game's program changes between versions.
+
+The fights of the menu are another kind of file (`fight_replay.h`), in `replays\recent` and, the saved ones, in `replays`. Each one holds the state of the whole game when the VS screen begins, compressed, and what the game received in every frame until the winner's pose: some 40 to 60 KB. They open from there without going through the session, and `--replay` accepts them too. When watching one, the game being played is put aside, and restored on leaving. Taking the controls changes only the buttons of that side: the other receives what it received then, and the computer, which is part of the game, answers to what is new. They belong to the version that made them, and hold game memory: they are not to be shared.
 
 `review_replays.py` runs every replay in `game\replays\tests` and leaves contact sheets in `game\review\index.html`:
 
@@ -164,3 +175,19 @@ With `--headless`, `HYPERSFA_RAM_LOG=file` stores the 64 KB of RAM of every fram
 ## Stages left out
 
 - Stages 12 and 14, spares of Chun-Li's and Sodom's, are left out: no fighter uses them and they add nothing. They have the same maps and colors as 04 and 06; 12 only has its far layer misplaced.
+
+## The exe without translated code
+
+`hypermax.ps1 -From 6 -Player` builds `game\HyperSFAMax-player.exe`. The normal exe holds the game's 68000 program translated to C++, and that is why it cannot be shared; this one reads the program from `data` and runs it with the engine's interpreter. It only takes addresses: where the port steps in, and where each block of instructions begins and ends, so that time is measured as in the translated one. Both do exactly the same, and replays are good for the two. It uses some 10 to 20 % more processor.
+
+### The player's package
+
+`hypermax.ps1 -From 6 -Player -Pack` also leaves `release\HyperSFAMax\HyperSFAMax.exe` (about 42 MB) and a zip with it, `README.txt` and `LICENSES.txt`, for someone who has the three games and nothing else. The exe is all that is needed: it has SDL inside (`third_party/windows/lib/libSDL3.a`), and the tools of the first setup after the program (`hypersfa/bundle.h`). It needs `game\data` complete, because it is what the package's result is compared with.
+
+- `HyperSFAMax.exe` opens a first screen (`hypersfa/setup_screen.h`) when there is no `data`. It unpacks the tools to `setup`, next to it, asks for the three games and starts `setup\prepare_game.py`. The folder is deleted when the game is ready, or when closing without having started.
+- `setup\prepare_game.py` does steps 2, 3 and 4 with the same scripts, and says how far it is. HSFA's result is kept if it stops halfway. HSFA does not work in paths with spaces, so in that case the work folder is `C:\Users\Public\HyperSFAMax-setup`; it is deleted at the end.
+- `setup\python` is Python from nuget.org with NumPy, Capstone and Pillow, checked by their SHA-256. `setup\bin\hsfa_rejeu_iso.exe` is the program HSFA compiles with g++, already compiled.
+- `setup\expected.json` has the SHA-256 of the data this exe expects. If the result is another one, it says so and leaves no `data`.
+- `setup\pack_player.py` looks in the whole package, except Python's own files, for pieces of the game's data, and stops if there is any.
+
+Everything is written in `setup_log.txt`. It is being tested, and it is not published.

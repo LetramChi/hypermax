@@ -97,7 +97,8 @@ struct StageSwap {
         {0xFF8100, 0xFF8102}, {0xFF8174, 0xFF8176},    // the stage
         {0xFF8200, 0xFF83A0},                          // the three layers, the camera and what moves by itself (clouds, trains)
         {0xFFC000, 0xFFC800},                          // the objects of the scenery, and their list of free ones
-        {0xFFEE8C, 0xFFEE8E}, {0xFFEEBB, 0xFFEEBC}, {0xFFEF50, 0xFFEF70}};
+        {0xFFEE8C, 0xFFEE8E}, {0xFFEEBB, 0xFFEEBC}, {0xFFEF50, 0xFFEF70},
+        {0xFFFAC4, 0xFFFB1C}};                         // the 11 lights of Las Vegas ($09D5A8), each with its own color animation
     static constexpr Range colors[]{{0x90C1E0, 0x90C2A0}, {0x90C400, 0x90D000}};   // scenery objects, the three layers
 
     // The woman who watches Dhalsim in his own stage ($043D54) is his, an effect (pool $FFB000) and not scenery: she is

@@ -18,7 +18,7 @@ Steps:
 
 Usage (hypermax.ps1 step 5 does this):
   python generate_hypermax_native.py --repo third_party\\alpha-anthology ^
-         --graft graft --data game\\data\\hyper-max --out build\\gen
+         --graft graft --data game\\data --out build\\gen
 
 Output in --out: aot\\native_*.cpp (translated code), both .h files and the entry/hook lists.
 """
@@ -97,7 +97,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--repo", type=Path, required=True, help="engine folder (third_party\\alpha-anthology)")
     parser.add_argument("--graft", type=Path, required=True, help="saved graft (save_graft.py)")
-    parser.add_argument("--data", type=Path, required=True, help="data/hyper-max from phase 1")
+    parser.add_argument("--data", type=Path, required=True, help="data from phase 1")
     parser.add_argument("--out", type=Path, required=True, help="output folder for the generated code")
     parser.add_argument("--no-recomp", action="store_true", help="only prepare and check, no translation")
     parser.add_argument("--no-guess", action="store_true", help="do not use recomp.py's routine search")

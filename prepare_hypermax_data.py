@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Phase 1 of the Hyper SFA MAX native port: builds data/hyper-max from the saved graft (step 4 of hypermax.ps1).
+"""Phase 1 of the Hyper SFA MAX native port: builds data from the saved graft (step 4 of hypermax.ps1).
 
 Takes the graft saved by save_graft.py, applies program_fixes.py and leaves what the engine reads: program.bin,
 program_extra.bin, graphics.bin, tables/, voices.bin and manifest.json. The audio folder is not touched.
 
-  python prepare_hypermax_data.py --graft graft --out game\\data\\hyper-max
+  python prepare_hypermax_data.py --graft graft --out game\\data
 """
 import argparse
 import hashlib
@@ -55,7 +55,7 @@ def write(path, data):
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--graft", type=Path, required=True, help="saved graft (save_graft.py)")
-    parser.add_argument("--out", type=Path, required=True, help="output folder, data/hyper-max")
+    parser.add_argument("--out", type=Path, required=True, help="output folder, data")
     parser.add_argument("--endings", type=Path, help="raw folder of extract_endings.py, for the MAX characters' own endings")
     a = parser.parse_args()
     content, graft = read_graft(a.graft.resolve())

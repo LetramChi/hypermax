@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """HYPER MAX audio: extracts from the Street Fighter Alpha Anthology disc (PS2, ISO) what the
-engine needs in data/hyper-max/audio (step 3 of hypermax.ps1).
+engine needs in data/audio (step 3 of hypermax.ps1).
 
   commands.bin, shouts.bin   sound tables from module 544 of X_DATA.BIN (MWo3 decoded)
   X_0313.raw ... X_0346.raw  effect and voice banks (original, unchanged)
@@ -13,7 +13,7 @@ the engine reads them directly, with no Opus or codec DLL.
 
 Usage:
   python prepare_hypermax_audio.py --repo third_party\\alpha-anthology ^
-         --iso "media\\anthology-usa.iso" --out game\\data\\hyper-max\\audio
+         --iso "media\\anthology-usa.iso" --out game\\data\\audio
 """
 import argparse
 import hashlib
@@ -38,7 +38,7 @@ def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--repo", type=Path, required=True, help="engine folder (third_party\\alpha-anthology)")
     p.add_argument("--iso", type=Path, required=True, help="ISO of Street Fighter Alpha Anthology (PS2)")
-    p.add_argument("--out", type=Path, required=True, help="audio folder inside data/hyper-max")
+    p.add_argument("--out", type=Path, required=True, help="audio folder inside data")
     p.add_argument("--no-music", action="store_true", help="tables and effects only, without the 1.7 GB of music")
     a = p.parse_args()
 

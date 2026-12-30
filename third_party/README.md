@@ -10,7 +10,7 @@ downloaded or updated by itself.
 | `alpha-anthology/third_party/RecompHostKit` | controller input | as included in the Anthology | MIT |
 | `alpha-anthology/third_party/libchdr/deps/zstd-1.5.7` | decompression | [Zstandard](https://github.com/facebook/zstd) | BSD or GPL-2.0, in the file itself |
 | `hsfa` | puts the MAX characters into Hyper (step 2) | [HSFA](https://github.com/Rickow/HSFA), commit `8b750ce` (Nov 29, 2026), with 7 files from the Anthology's RC 1.1 source package. Without its `re`, `docs` and `legacy` folders, which the build does not use | MIT |
-| `windows` | SDL 3.4.22 and libsodium 1.0.20 for Windows | the official MinGW packages | Zlib and ISC, in `windows/licenses` |
+| `windows` | SDL 3.4.22 and libsodium 1.0.20 for Windows | the official MinGW packages; `lib/libSDL3.a`, for the player's exe, is built from the official 3.4.22 source with LLVM-MinGW and SDL's own options | Zlib and ISC, in `windows/licenses` |
 
 The 7 HSFA files changed or added by the Anthology team, to graft the four MAX characters instead of only Eagle:
 
